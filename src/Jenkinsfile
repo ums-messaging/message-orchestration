@@ -6,7 +6,7 @@ pipeline {
         TARGET_INSTANCE_ID = 'i-0e4be789103dd9f68'
         REGISTRY = "registry.ums.local:5000"
         APP_NAME = "message-orchestration-service"
-        IMAGE_TAG = "${env.BUILD_NUMBER}"
+        MESSAGE_IMAGE_TAG = "${env.BUILD_NUMBER}"
         GIT_BRANCH = "${env.BRANCH_NAME ?: 'main'}"
         SPRING_PROFILES_ACTIVE = 'test'
         KAFKA_PORT = '9092'
@@ -60,9 +60,9 @@ pipeline {
         stage('Docker Build') {
             steps {
                 sh '''
-                    docker build -t ${REGISTRY}/${APP_NAME}:${IMAGE_TAG} .
+                    docker build -t ${REGISTRY}/${APP_NAME}:${MESSAGE_IMAGE_TAG} .
                     docker login ${REGISTRY} --username jang314 --password jang314
-                    docker push ${REGISTRY}/${APP_NAME}:${IMAGE_TAG}
+                    docker push ${REGISTRY}/${APP_NAME}:${MESSAGE_IMAGE_TAG}
                 '''
             }
         }
@@ -79,12 +79,12 @@ pipeline {
                             --comment "Deploy ${APP_NAME}" \
                             --parameters '{"commands" : [
                                "docker login ${REGISTRY} --username jang314 --password jang314",
-                               "cd /data/schedule-service",
+                               "cd /workspace",
                                "export HOST_IP=\$(hostname -i)",
-                               "export IMAGE_TAG=${IMAGE_TAG}",
+                               "export MESSAGE_IMAGE_TAG=${MESSAGE_IMAGE_TAG}",
                                "docker stop ${APP_NAME} || true",
                                "docker rm ${APP_NAME} || true",
-                               "docker-compose pull && docker-compose up -d"
+                               "docker compose pull message-orchestration && docker-compose up -d --no-deps message-orchestration"
                             ]}'
                     """
                  }
