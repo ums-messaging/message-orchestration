@@ -5,7 +5,7 @@ pipeline {
         AWS_REGION = 'ap-northeast-2'
         TARGET_INSTANCE_ID = 'i-0e4be789103dd9f68'
         REGISTRY = "registry.ums.local:5000"
-        APP_NAME = "schedule-service"
+        APP_NAME = "message-orchestration-service"
         IMAGE_TAG = "${env.BUILD_NUMBER}"
         GIT_BRANCH = "${env.BRANCH_NAME ?: 'main'}"
         SPRING_PROFILES_ACTIVE = 'test'
@@ -21,7 +21,7 @@ pipeline {
                          sh """
                             if [ ! -d .git ]; then
                                 git init
-                                git remote add origin git@github.com:ums-messaging/schedule-service.git
+                                git remote add origin git@github.com:ums-messaging/message-orchestration.git
                                 git pull origin $GIT_BRANCH
                             else
                                 git fetch origin $GIT_BRANCH
