@@ -19,7 +19,7 @@ apply plugin: 'jacoco'
 
 group = 'com.ums'
 version = '0.0.1-SNAPSHOT'
-description = 'schedule-service'
+description = 'message-orchestration'
 
 java {
     toolchain {
