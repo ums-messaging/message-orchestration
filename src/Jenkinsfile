@@ -79,7 +79,7 @@ pipeline {
                             --comment "Deploy ${APP_NAME}" \
                             --parameters '{"commands" : [
                                "docker login ${REGISTRY} --username jang314 --password jang314",
-                               "cd /workspace",
+                               "cd /data/message-orchestration",
                                "export HOST_IP=\$(hostname -i)",
                                "export MESSAGE_IMAGE_TAG=${MESSAGE_IMAGE_TAG}",
                                "docker stop ${APP_NAME} || true",
