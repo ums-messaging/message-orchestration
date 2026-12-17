@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: umsmon-resources
+    orgId: 1
+    folder: UMS Monitoring
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: 'D:/dev/grafana-enterprise-9.3.6.windows-amd64/grafana-9.3.6/conf/umsmon-dashboards'

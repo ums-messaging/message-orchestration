@@ -1,0 +1,378 @@
+diff --git a/src/main/java/com/message/email/adaptor/out/smtp/session/SmtpSessionFactory.java b/src/main/java/com/message/email/adaptor/out/smtp/session/SmtpSessionFactory.java
+index 02136bb..1fa8949 100644
+--- a/src/main/java/com/message/email/adaptor/out/smtp/session/SmtpSessionFactory.java
++++ b/src/main/java/com/message/email/adaptor/out/smtp/session/SmtpSessionFactory.java
+@@ -33,6 +33,7 @@ public class SmtpSessionFactory  {
+             "daum.net", 2
+     );
+     private final DnsClient dnsClient;
++    private final com.message.email.config.monitoring.MailMetrics metrics;
+ 
+     @PostConstruct
+     public void initialize() {
+@@ -47,6 +48,7 @@ public class SmtpSessionFactory  {
+                     log.warn("session create fail = {}", e.getMessage());
+                 }
+             }
++            metrics.group(domain).initialized(queue.size(), limit);
+             sessions.put(domain, queue);
+         });
+     }
+@@ -76,10 +78,11 @@ public class SmtpSessionFactory  {
+                                 throw new RuntimeException(e);
+                             }
+                         });
++                metrics.group(key).initialized(queue.size(), defaultConcurrency);
+                 return queue;
+             });
+             try {
+-                return sessionPool.take();
++                return metrics.group(domain).take(sessionPool);
+             } catch (InterruptedException e) {
+                 e.printStackTrace();
+                 throw new RuntimeException(e);
+@@ -89,7 +92,7 @@ public class SmtpSessionFactory  {
+     public void close(SmtpSessionInfo session) {
+         BlockingQueue<SmtpSessionInfo> sessionPool = sessions.get(session.domain());
+         if(sessionPool != null) {
+-            sessionPool.offer(session);
++            if (sessionPool.offer(session)) metrics.group(session.domain()).returned();
+         }
+     }
+ }
+diff --git a/src/main/java/com/message/email/adaptor/out/storage/AwsS3Config.java b/src/main/java/com/message/email/adaptor/out/storage/AwsS3Config.java
+index beb3576..4436280 100644
+--- a/src/main/java/com/message/email/adaptor/out/storage/AwsS3Config.java
++++ b/src/main/java/com/message/email/adaptor/out/storage/AwsS3Config.java
+@@ -9,10 +9,11 @@ import software.amazon.awssdk.services.s3.S3Client;
+ @Configuration
+ public class AwsS3Config {
+     @Bean
+-    public S3Client s3Client() {
++    public S3Client s3Client(com.message.email.config.monitoring.S3MetricPublisher metrics) {
+         return S3Client.builder()
+                 .region(Region.AP_NORTHEAST_2)
+                 .credentialsProvider(DefaultCredentialsProvider.create())
++                .overrideConfiguration(config -> config.addMetricPublisher(metrics))
+                 .build();
+     }
+ }
+diff --git a/src/main/java/com/message/email/application/send/job/worker/EmailDomainSendTaskFactory.java b/src/main/java/com/message/email/application/send/job/worker/EmailDomainSendTaskFactory.java
+index 07ad137..55acd80 100644
+--- a/src/main/java/com/message/email/application/send/job/worker/EmailDomainSendTaskFactory.java
++++ b/src/main/java/com/message/email/application/send/job/worker/EmailDomainSendTaskFactory.java
+@@ -9,6 +9,11 @@ import java.util.concurrent.ThreadPoolExecutor;
+ 
+ @Component
+ public class EmailDomainSendTaskFactory {
++    private final com.message.email.config.monitoring.MailMetrics metrics;
++
++    public EmailDomainSendTaskFactory(com.message.email.config.monitoring.MailMetrics metrics) {
++        this.metrics = metrics;
++    }
+     private final Map<String, ThreadPoolTaskExecutor> executors =
+             new ConcurrentHashMap<>();
+ 
+@@ -27,6 +32,7 @@ public class EmailDomainSendTaskFactory {
+                 new ThreadPoolExecutor.CallerRunsPolicy()
+         );
+         executor.initialize();
++        metrics.group(domain).register(executor);
+         return executor;
+     }
+ 
+diff --git a/src/main/java/com/message/email/config/monitoring/MailMetrics.java b/src/main/java/com/message/email/config/monitoring/MailMetrics.java
+new file mode 100644
+index 0000000..f342fba
+--- /dev/null
++++ b/src/main/java/com/message/email/config/monitoring/MailMetrics.java
+@@ -0,0 +1,100 @@
++package com.message.email.config.monitoring;
++
++import io.micrometer.core.instrument.*;
++import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
++import org.springframework.stereotype.Component;
++
++import java.util.Map;
++import java.util.concurrent.*;
++import java.util.concurrent.atomic.AtomicInteger;
++import java.util.function.ToDoubleFunction;
++
++@Component
++public class MailMetrics {
++    private final Map<String, Group> groups = new ConcurrentHashMap<>();
++    private final MeterRegistry registry;
++
++    public MailMetrics(MeterRegistry registry) { this.registry = registry; }
++
++    public Group group(String domain) {
++        String key = switch (domain) {
++            case "gmail.com", "naver.com", "daum.net" -> domain;
++            default -> "other";
++        };
++        return groups.computeIfAbsent(key, k -> new Group(registry, k));
++    }
++
++    public static final class Group {
++        private final ConcurrentLinkedQueue<ThreadPoolExecutor> pools = new ConcurrentLinkedQueue<>();
++        private final AtomicInteger pending = new AtomicInteger();
++        private final AtomicInteger active = new AtomicInteger();
++        private final AtomicInteger created = new AtomicInteger();
++        private final AtomicInteger configured = new AtomicInteger();
++        private final Counter returned, interrupted, failed;
++        private final Timer acquire;
++        private final String name;
++        private final MeterRegistry registry;
++
++        Group(MeterRegistry registry, String domain) {
++            this.registry = registry;
++            this.name = "send-" + domain;
++            Tags tags = Tags.of("pool", "smtp", "domain", domain);
++            registry.gauge("ums.smtp.pending", tags, pending);
++            registry.gauge("ums.smtp.active", tags, active);
++            registry.gauge("ums.smtp.created", tags, created);
++            registry.gauge("ums.smtp.configured", tags, configured);
++            registry.gauge("ums.smtp.idle", tags, this, g -> g.created.get() - g.active.get());
++            returned = registry.counter("ums.smtp.returns", tags);
++            interrupted = registry.counter("ums.smtp.interrupts", tags);
++            failed = registry.counter("ums.smtp.creation.failures", tags);
++            acquire = registry.timer("ums.smtp.acquire", tags);
++            gauge("active", ThreadPoolExecutor::getActiveCount);
++            gauge("pool.size", ThreadPoolExecutor::getPoolSize);
++            gauge("pool.core", ThreadPoolExecutor::getCorePoolSize);
++            gauge("pool.max", ThreadPoolExecutor::getMaximumPoolSize);
++            gauge("queued", p -> p.getQueue().size());
++            gauge("queue.remaining", p -> p.getQueue().remainingCapacity());
++            FunctionCounter.builder("executor.completed", pools,
++                    ps -> ps.stream().mapToLong(ThreadPoolExecutor::getCompletedTaskCount).sum())
++                    .baseUnit("tasks").tag("name", name).register(registry);
++        }
++
++        private void gauge(String suffix, ToDoubleFunction<ThreadPoolExecutor> value) {
++            Gauge.builder("executor." + suffix, pools, ps -> ps.stream().mapToDouble(value).sum())
++                    .baseUnit(suffix.startsWith("queue") ? "tasks" : "threads")
++                    .tag("name", name).register(registry);
++        }
++
++        public void register(ThreadPoolTaskExecutor executor) {
++            PoolMonitoring.monitorRejections(executor, registry, name);
++            pools.add(executor.getThreadPoolExecutor());
++        }
++
++        public void initialized(int size, int limit) {
++            created.addAndGet(size);
++            configured.addAndGet(limit);
++            failed.increment(limit - size);
++        }
++
++        public <T> T take(BlockingQueue<T> queue) throws InterruptedException {
++            long start = System.nanoTime();
++            pending.incrementAndGet();
++            try {
++                T item = queue.take();
++                active.incrementAndGet();
++                acquire.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
++                return item;
++            } catch (InterruptedException ex) {
++                interrupted.increment();
++                throw ex;
++            } finally {
++                pending.decrementAndGet();
++            }
++        }
++
++        public void returned() {
++            active.decrementAndGet();
++            returned.increment();
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/src/main/java/com/message/email/config/monitoring/PoolMonitoring.java b/src/main/java/com/message/email/config/monitoring/PoolMonitoring.java
+new file mode 100644
+index 0000000..09e380b
+--- /dev/null
++++ b/src/main/java/com/message/email/config/monitoring/PoolMonitoring.java
+@@ -0,0 +1,43 @@
++package com.message.email.config.monitoring;
++
++import io.micrometer.core.instrument.*;
++import org.springframework.beans.factory.config.BeanPostProcessor;
++import org.springframework.context.annotation.*;
++import org.springframework.kafka.core.*;
++import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
++
++@Configuration(proxyBeanMethods = false)
++public class PoolMonitoring {
++    @Bean
++    static BeanPostProcessor poolMonitoringProcessor(org.springframework.beans.factory.ObjectProvider<MeterRegistry> registries) {
++        return new BeanPostProcessor() {
++            @Override public Object postProcessAfterInitialization(Object bean, String name) {
++                if (bean instanceof DefaultKafkaConsumerFactory<?, ?> factory
++                        && factory.getListeners().stream().noneMatch(MicrometerConsumerListener.class::isInstance)) {
++                    bindKafka(factory, registries.getObject());
++                }
++                if (bean instanceof ThreadPoolTaskExecutor executor) {
++                    monitorRejections(executor, registries.getObject(), name);
++                }
++                return bean;
++            }
++        };
++    }
++
++    private static <K,V> void bindKafka(DefaultKafkaConsumerFactory<K,V> factory, MeterRegistry registry) {
++        factory.addListener(new MicrometerConsumerListener<>(registry));
++    }
++
++    public static void monitorRejections(ThreadPoolTaskExecutor executor, MeterRegistry registry, String name) {
++        var pool = executor.getThreadPoolExecutor();
++        var handler = pool.getRejectedExecutionHandler();
++        Counter rejected = registry.counter("ums.executor.rejections", "name", name);
++        Counter caller = registry.counter("ums.executor.caller.runs", "name", name);
++        pool.setRejectedExecutionHandler((task, owner) -> {
++            rejected.increment();
++            if (handler instanceof java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy && !owner.isShutdown())
++                caller.increment();
++            handler.rejectedExecution(task, owner);
++        });
++    }
++}
+\ No newline at end of file
+diff --git a/src/main/java/com/message/email/config/monitoring/S3MetricPublisher.java b/src/main/java/com/message/email/config/monitoring/S3MetricPublisher.java
+new file mode 100644
+index 0000000..8097bd1
+--- /dev/null
++++ b/src/main/java/com/message/email/config/monitoring/S3MetricPublisher.java
+@@ -0,0 +1,63 @@
++package com.message.email.config.monitoring;
++
++import io.micrometer.core.instrument.*;
++import org.springframework.stereotype.Component;
++import software.amazon.awssdk.core.metrics.CoreMetric;
++import software.amazon.awssdk.http.HttpMetric;
++import software.amazon.awssdk.metrics.*;
++import java.util.concurrent.atomic.AtomicLong;
++
++@Component
++public final class S3MetricPublisher implements MetricPublisher {
++    private final AtomicLong max, leased, available, pending, updated;
++    private final Timer acquire, call;
++    private final Counter errors, retries, timeouts;
++
++    public S3MetricPublisher(MeterRegistry registry) {
++        Tags tags = Tags.of("pool", "s3");
++        max = gauge(registry, tags, "max");
++        leased = gauge(registry, tags, "leased");
++        available = gauge(registry, tags, "available");
++        pending = gauge(registry, tags, "pending");
++        updated = gauge(registry, tags, "updated.seconds");
++        acquire = registry.timer("ums.s3.acquire", tags);
++        call = registry.timer("ums.s3.call", tags);
++        errors = registry.counter("ums.s3.errors", tags);
++        retries = registry.counter("ums.s3.retries", tags);
++        timeouts = registry.counter("ums.s3.timeouts", tags);
++    }
++
++    private static AtomicLong gauge(MeterRegistry registry, Tags tags, String name) {
++        AtomicLong value = new AtomicLong(-1);
++        Gauge.builder("ums.s3.pool." + name, value, v -> v.get() < 0 ? Double.NaN : v.doubleValue())
++                .tags(tags).register(registry);
++        return value;
++    }
++
++    @Override
++    public void publish(MetricCollection metrics) {
++        metrics.metricValues(CoreMetric.API_CALL_SUCCESSFUL).forEach(ok -> {
++            if (!ok) errors.increment();
++        });
++        metrics.metricValues(CoreMetric.API_CALL_DURATION).forEach(call::record);
++        metrics.metricValues(CoreMetric.RETRY_COUNT).forEach(retries::increment);
++        visit(metrics);
++    }
++
++    private void visit(MetricCollection metrics) {
++        metrics.metricValues(HttpMetric.MAX_CONCURRENCY).forEach(max::set);
++        metrics.metricValues(HttpMetric.LEASED_CONCURRENCY).forEach(value -> {
++            leased.set(value);
++            updated.set(System.currentTimeMillis() / 1000);
++        });
++        metrics.metricValues(HttpMetric.AVAILABLE_CONCURRENCY).forEach(available::set);
++        metrics.metricValues(HttpMetric.PENDING_CONCURRENCY_ACQUIRES).forEach(pending::set);
++        metrics.metricValues(HttpMetric.CONCURRENCY_ACQUIRE_DURATION).forEach(acquire::record);
++        metrics.metricValues(CoreMetric.ERROR_TYPE).forEach(type -> {
++            if (type.toLowerCase(java.util.Locale.ROOT).contains("timeout")) timeouts.increment();
++        });
++        metrics.children().forEach(this::visit);
++    }
++
++    @Override public void close() { }
++}
+\ No newline at end of file
+diff --git a/src/test/java/com/message/email/config/monitoring/MailMetricsTest.java b/src/test/java/com/message/email/config/monitoring/MailMetricsTest.java
+new file mode 100644
+index 0000000..e9d3c16
+--- /dev/null
++++ b/src/test/java/com/message/email/config/monitoring/MailMetricsTest.java
+@@ -0,0 +1,30 @@
++package com.message.email.config.monitoring;
++
++import io.micrometer.prometheusmetrics.*;
++import org.junit.jupiter.api.Test;
++import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
++import static org.assertj.core.api.Assertions.assertThat;
++
++class MailMetricsTest {
++    @Test void sessionAndExecutor() throws Exception {
++        var registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
++        var mail = new MailMetrics(registry);
++        var group = mail.group("unknown.test");
++        assertThat(mail.group("another.test")).isSameAs(group);
++        group.initialized(1, 1);
++        var queue = new java.util.concurrent.LinkedBlockingQueue<String>();
++        queue.offer("mock");
++        var value = group.take(queue);
++        assertThat(registry.get("ums.smtp.active").gauge().value()).isEqualTo(1);
++        queue.offer(value);
++        group.returned();
++        assertThat(registry.get("ums.smtp.idle").gauge().value()).isEqualTo(1);
++        var executor = new ThreadPoolTaskExecutor();
++        executor.initialize();
++        try {
++            group.register(executor);
++            assertThat(registry.scrape()).contains("executor_active_threads", "executor_completed_tasks_total",
++                "ums_smtp_acquire_seconds_count", "send-other").doesNotContain("unknown.test");
++        } finally { executor.shutdown(); }
++    }
++}
+\ No newline at end of file
+diff --git a/src/test/java/com/message/email/config/monitoring/PoolMetricsTest.java b/src/test/java/com/message/email/config/monitoring/PoolMetricsTest.java
+new file mode 100644
+index 0000000..0e35d8e
+--- /dev/null
++++ b/src/test/java/com/message/email/config/monitoring/PoolMetricsTest.java
+@@ -0,0 +1,24 @@
++package com.message.email.config.monitoring;
++
++import io.micrometer.prometheusmetrics.*;
++import org.junit.jupiter.api.Test;
++import software.amazon.awssdk.metrics.MetricCollector;
++import software.amazon.awssdk.http.HttpMetric;
++import software.amazon.awssdk.core.metrics.CoreMetric;
++import static org.assertj.core.api.Assertions.assertThat;
++
++class PoolMetricsTest {
++    @Test void nestedSnapshot() {
++        var registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
++        var publisher = new S3MetricPublisher(registry);
++        var request = MetricCollector.create("ApiCall");
++        request.reportMetric(CoreMetric.API_CALL_SUCCESSFUL, false);
++        var http = request.createChild("HttpClient");
++        http.reportMetric(HttpMetric.LEASED_CONCURRENCY, 3);
++        http.reportMetric(HttpMetric.MAX_CONCURRENCY, 12);
++        http.reportMetric(HttpMetric.CONCURRENCY_ACQUIRE_DURATION, java.time.Duration.ofMillis(12));
++        publisher.publish(request.collect());
++        assertThat(registry.scrape()).contains("ums_s3_pool_leased{pool=\"s3\"} 3.0",
++                "ums_s3_pool_max{pool=\"s3\"} 12.0", "ums_s3_acquire_seconds_count", "ums_s3_errors_total");
++    }
++}
+\ No newline at end of file

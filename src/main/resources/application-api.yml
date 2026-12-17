@@ -1,0 +1,39 @@
+spring:
+  datasource:
+    hikari:
+      pool-name: orchestration-api-pool
+      maximum-pool-size: 20
+      minimum-idle: 10
+      connection-timeout: 3000
+      leak-detection-threshold: 100000
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        jdbc:
+#          batch_size: 1000
+        format_sql: false
+eureka:
+  instance:
+    prefer-ip-address: true
+    ip-address: ${host_ip:localhost}
+    hostname: ${host_ip:localhost}
+    instance-id: ${spring.application.name}:${host_ip:localhost}:${random.value}
+    non-secure-port: ${server.port}
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,metrics
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

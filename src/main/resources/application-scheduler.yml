@@ -1,0 +1,28 @@
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    hikari:
+      pool-name: orchestration-scheduler-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      leak-detection-threshold: 100000
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+#        use_sql_comments: false
+#        order_inserts: false
+#        order_updates: false
+#        generate_statistics: true
+eureka:
+  client:
+    enabled: false
+logging:
+  level:
+    com.zaxxer.hikari.HikariConfig: DEBUG
+ums:
+  monitoring:
+    port: ${UMS_MONITORING_PORT:9083}

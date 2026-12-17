@@ -1,0 +1,17 @@
+- job_name: ums-workers
+  scrape_interval: 15s
+  metrics_path: /actuator/prometheus
+  static_configs:
+    - targets: ['localhost:9081']
+      labels: {application: message-orchestration, process: upload-consumer, environment: local}
+    - targets: ['localhost:9082']
+      labels: {application: message-orchestration, process: result-consumer, environment: local}
+    - targets: ['localhost:9083']
+      labels: {application: message-orchestration, process: scheduler, environment: local}
+
+- job_name: ums-kafka-exporter
+  scrape_interval: 30s
+  scrape_timeout: 15s
+  static_configs:
+    - targets: ['127.0.0.1:9308']
+      labels: {environment: local}

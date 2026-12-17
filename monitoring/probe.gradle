@@ -1,0 +1,11 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('prepareProfileProbe') {
+            dependsOn testClasses
+            doLast {
+                def output = layout.buildDirectory.file('profile-probe.args').get().asFile
+                output.text = '-cp "' + sourceSets.test.runtimeClasspath.asPath.replace('\\', '/') + '" com.ums.monitoringcheck.ProfileProbe'
+            }
+        }
+    }
+}

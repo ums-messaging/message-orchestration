@@ -1,0 +1,40 @@
+server:
+  port: 9081
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      leak-detection-threshold: 100000
+      pool-name: orchestration-upload-pool
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 1000
+        format_sql: true
+        use_sql_comments: false
+        order_inserts: false
+        order_updates: false
+        generate_statistics: false
+
+eureka:
+  client:
+    enabled: true
+    register-with-eureka: false
+    fetch-registry: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,metrics
+
+
+ums:
+  monitoring:
+    port: ${UMS_MONITORING_PORT:9081}
