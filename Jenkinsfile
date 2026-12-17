@@ -84,7 +84,7 @@ pipeline {
                                "export MESSAGE_IMAGE_TAG=${MESSAGE_IMAGE_TAG}",
                                "docker stop ${APP_NAME} || true",
                                "docker rm ${APP_NAME} || true",
-                               "docker-compose pull message-orchestration && docker-compose up -d --no-deps message-orchestration"
+                               "docker-compose pull && docker-compose up -d"
                             ]}'
                     """
                  }
