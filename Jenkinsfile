@@ -5,7 +5,7 @@ pipeline {
         AWS_REGION = 'ap-northeast-2'
         TARGET_INSTANCE_ID = 'i-0e4be789103dd9f68'
         REGISTRY = "registry.ums.local:5000"
-        APP_NAME = "message-orchestration-service"
+        APP_NAME = "message-orchestration"
         MESSAGE_IMAGE_TAG = "${env.BUILD_NUMBER}"
         GIT_BRANCH = "${env.BRANCH_NAME ?: 'main'}"
         SPRING_PROFILES_ACTIVE = 'test'
