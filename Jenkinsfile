@@ -82,9 +82,9 @@ pipeline {
                                "cd /data/message-orchestration",
                                "export HOST_IP=\$(hostname -i)",
                                "export MESSAGE_IMAGE_TAG=${MESSAGE_IMAGE_TAG}",
-                               "echo "===== Environment Variables =====",
-                               "echo "HOST_IP=\$HOST_IP",
-                               "echo "MESSAGE_IMAGE_TAG=\$MESSAGE_IMAGE_TAG",
+                               "echo ===== Environment Variables =====",
+                               "echo HOST_IP=\$HOST_IP",
+                               "echo MESSAGE_IMAGE_TAG=\$MESSAGE_IMAGE_TAG",
                                "docker stop ${APP_NAME} || true",
                                "docker rm ${APP_NAME} || true",
                                "docker-compose pull && docker-compose up -d"
