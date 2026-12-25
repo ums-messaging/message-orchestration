@@ -11,6 +11,6 @@ import org.springframework.web.bind.annotation.RequestBody;
         name = "email-message-service"
 )
 public interface EmailMessageClient {
-    @PostMapping("/api/v1/send-requests")
+    @PostMapping("/api/v1/jobs")
     EmailMessageResponse validate(@RequestBody ChannelSendRequest request);
 }

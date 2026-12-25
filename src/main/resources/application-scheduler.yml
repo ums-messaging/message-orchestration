@@ -1,11 +1,13 @@
 spring:
+  application:
+    name: scheduler
   main:
     web-application-type: none
   datasource:
     hikari:
       pool-name: orchestration-scheduler-pool
-      maximum-pool-size: 10
-      minimum-idle: 2
+      maximum-pool-size: 5
+      minimum-idle: 5
       connection-timeout: 3000
       leak-detection-threshold: 100000
   jpa:
@@ -26,3 +28,16 @@ logging:
 ums:
   monitoring:
     port: ${UMS_MONITORING_PORT:9083}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,metrics
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

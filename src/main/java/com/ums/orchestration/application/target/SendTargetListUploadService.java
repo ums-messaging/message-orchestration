@@ -18,10 +18,10 @@ import java.util.List;
 public class SendTargetListUploadService {
     private final SendTargetRequestCreateService targetService;
 
-    public SendTargetUploadResult upload(Long sendRequestId, List<SendTargetRequest> targetList) {
+    public SendTargetUploadResult upload(Long sendRequestId, String customerKey, List<SendTargetRequest> targetList) {
         try {
             List<SendTargetRequest> savedTargetList = targetService.saveTargetList(sendRequestId, targetList);
-            return SendTargetUploadResult.successOf(savedTargetList);
+            return SendTargetUploadResult.successOf(customerKey, savedTargetList);
         } catch (DataIntegrityViolationException e) {
             e.printStackTrace();
             return targetService.saveTarget(sendRequestId, targetList, e.getMessage());

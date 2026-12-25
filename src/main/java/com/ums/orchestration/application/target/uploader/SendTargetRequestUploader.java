@@ -53,7 +53,7 @@ public class SendTargetRequestUploader {
                     CompletableFuture<SendTargetUploadResult> future = CompletableFuture.supplyAsync(() -> {
                         long startMs = System.currentTimeMillis();
                         List<SendTargetRequest> successList = findListByStateCode(command.sendRequestId(), rows);
-                        SendTargetUploadResult uploadResult = uploader.upload(command.sendRequestId(), successList);
+                        SendTargetUploadResult uploadResult = uploader.upload(command.sendRequestId(), command.customerKey(), successList);
                         log.info("upload.time = {}", System.currentTimeMillis()-startMs);
                         return uploadResult;
                     }, executor).thenApply(io.opentelemetry.context.Context.current().wrapFunction(v -> {
@@ -62,6 +62,7 @@ public class SendTargetRequestUploader {
 //                            List<SendTargetError> savedErrorList = errorService.saveAll(errorList);
 //                        }
                         log.info("[{}] totalCount = {}, succeedCount = {}, failCount = {}, resultMessage = {}",
+                                command.customerKey(),
                                 v.totalCount(),
                                 v.successCount(),
                                 v.failCount(),

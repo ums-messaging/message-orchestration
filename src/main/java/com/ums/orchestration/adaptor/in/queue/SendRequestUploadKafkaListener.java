@@ -37,6 +37,7 @@ public class SendRequestUploadKafkaListener {
             ack.acknowledge();
         } catch (Exception e) {
             log.error("db.error ", e);
+            ack.acknowledge();
         }
     }
 }

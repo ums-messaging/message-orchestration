@@ -32,6 +32,7 @@ public class EmailChannelMessageClient implements ChannelMessageClient {
 
     @Override
     public SendRequestUploadReadContext findMessage(ChannelSendRequest request) {
+        log.info("message.id = {}",request.messageId());
         EmailMessageResponse response = client.validate(request);
         EmailResponseBody body = JsonUtil.toObject(response.details(), EmailResponseBody.class);
         if (!Objects.equals(request.requestId(), body.requestId())) {

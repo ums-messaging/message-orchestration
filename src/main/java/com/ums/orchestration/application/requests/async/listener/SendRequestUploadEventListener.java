@@ -50,6 +50,7 @@ public class SendRequestUploadEventListener {
             printSendTargetUploadResult(sendRequest.getCustomerRequestKey().getCustomerkey(), context, config.batchSize());
             sendRequest.uploadComplete();
             statusService.updateStatus(sendRequest, SendRequestEventCode.SEND_UPLOAD_REQUEST_COMPLETE);
+            log.info("[{}] commit", event.customerKey());
         } catch (BusinessException e) {
             sendRequest.uploadError(e.getMessage());
             statusService.updateStatus(sendRequest, SendRequestEventCode.SEND_UPLOAD_REQUEST_COMPLETE);

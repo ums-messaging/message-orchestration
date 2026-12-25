@@ -13,7 +13,7 @@ public record SendTargetUploadResult(
         List<SendTargetRequest> successList,
         List<SendTargetError> errorList
 ) {
-    public static SendTargetUploadResult successOf(List<SendTargetRequest> targetList) {
+    public static SendTargetUploadResult successOf(String customerKey,List<SendTargetRequest> targetList) {
         return new SendTargetUploadResult(
                 "SUCCESS",
                 null,
