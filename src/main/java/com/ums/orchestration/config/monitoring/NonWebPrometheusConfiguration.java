@@ -18,16 +18,17 @@ public class NonWebPrometheusConfiguration {
     @Bean(destroyMethod = "stop")
     LocalServer nonWebPrometheusServer(
             PrometheusMeterRegistry registry,
-            @Value("${ums.monitoring.port}") int port) throws IOException {
-        return new LocalServer(registry, port);
+            @Value("${ums.monitoring.port}") int port,
+            @Value("${ums.monitoring.bind-address:127.0.0.1}") String bindAddress) throws IOException {
+        return new LocalServer(registry, bindAddress, port);
     }
 
     static final class LocalServer {
         final HttpServer server;
         static final String PATH = "/actuator/prometheus";
 
-        LocalServer(PrometheusMeterRegistry registry, int port) throws IOException {
-            server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 8);
+        LocalServer(PrometheusMeterRegistry registry, String bindAddress, int port) throws IOException {
+            server = HttpServer.create(new InetSocketAddress(bindAddress, port), 8);
             server.createContext(PATH, exchange -> {
                 try (exchange) {
                     if (!PATH.equals(exchange.getRequestURI().getPath())) {

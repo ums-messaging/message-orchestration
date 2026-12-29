@@ -20,9 +20,9 @@ spring:
         format_sql: false
 eureka:
   instance:
-    prefer-ip-address: false
+    prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:false}
 #    ip-address: ${host_ip:localhost}
-    hostname: ums-server
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:ums-server}
     instance-id: ${spring.application.name}:${eureka.instance.hostname}:${random.value}
     non-secure-port: ${EUREKA_INSTANCE_NONSECUREPORT:8091}
   client:

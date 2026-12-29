@@ -25,6 +25,11 @@ public class SafeLog {
         var role = SafeTelemetry.role(env);
         var app = env.getRequiredProperty("spring.application.name");
         if (!app.matches("[a-zA-Z0-9_-]{1,64}")) throw new IllegalArgumentException("application name");
+        var environment = safeLabel(env.getProperty("ums.telemetry.environment", "local"), "local");
+        var instanceId = safeLabel(env.getProperty("ums.telemetry.instance-id", ""), role + "-" + ProcessHandle.current().pid());
+        var hostName = safeLabel(env.getProperty("ums.telemetry.host-name", ""), "");
+        var ec2InstanceId = safeLabel(env.getProperty("ums.telemetry.ec2-instance-id", ""), "");
+        var containerName = safeLabel(env.getProperty("ums.telemetry.container-name", ""), "local");
         var path = env.getRequiredProperty("ums.telemetry.logs") + "/" + app + "-" + role + "-" + ProcessHandle.current().pid();
         file.setContext(context);
         file.setName("UMS_SAFE_LOG");
@@ -45,6 +50,9 @@ public class SafeLog {
                 String event = e.getThrowableProxy() != null ? "exception" : "application";
                 return "{\"time\":\"" + Instant.ofEpochMilli(e.getTimeStamp()) + "\",\"application\":\"" + app
                     + "\",\"process\":\"" + role + "\",\"level\":\"" + e.getLevel()
+                    + "\",\"environment\":\"" + environment + "\",\"service_instance\":\"" + instanceId
+                    + "\",\"host\":\"" + hostName + "\",\"ec2_instance_id\":\"" + ec2InstanceId
+                    + "\",\"container\":\"" + containerName
                     + "\",\"trace_id\":\"" + (span.isValid()?span.getTraceId():"")
                     + "\",\"span_id\":\"" + (span.isValid()?span.getSpanId():"")
                     + "\",\"event\":\"" + event + "\"}\n";
@@ -85,5 +93,11 @@ public class SafeLog {
     @PreDestroy void close() {
         root.detachAppender(file);
         file.stop();
+    }
+
+    private static String safeLabel(String value, String fallback) {
+        if (value == null || value.isBlank()) return fallback;
+        String candidate = value.trim();
+        return candidate.matches("[A-Za-z0-9_.:-]{1,128}") ? candidate : fallback;
     }
 }

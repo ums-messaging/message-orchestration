@@ -2,6 +2,7 @@ package com.ums.orchestration.config.observability;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.TraceState;
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
@@ -35,13 +36,22 @@ public class SafeTelemetry {
         String app = env.getRequiredProperty("spring.application.name");
         String role = role(env);
         int port = env.getRequiredProperty("ums.telemetry.otlp-port", Integer.class);
+        String host = env.getProperty("ums.telemetry.otlp-host", "127.0.0.1").trim();
+        if (host.isEmpty()) host = "127.0.0.1";
         String service = app.equals("message-orchestration") ? app + "-" + role : app;
-        Resource resource = Resource.create(Attributes.builder()
+        String instanceId = env.getProperty("ums.telemetry.instance-id", "").trim();
+        if (instanceId.isEmpty()) instanceId = role + "-" + ProcessHandle.current().pid();
+        AttributesBuilder resourceAttributes = Attributes.builder()
                 .put("service.name", service).put("service.namespace", "ums")
                 .put("ums.application", app).put("ums.process", role)
+                .put("ums.service.role", role)
                 .put("deployment.environment.name", env.getProperty("ums.telemetry.environment", "local"))
-                .put("service.instance.id", role + "-" + ProcessHandle.current().pid()).build());
-        var sender = OtlpHttpSpanExporter.builder().setEndpoint("http://127.0.0.1:" + port + "/v1/traces")
+                .put("service.instance.id", instanceId);
+        addResourceAttribute(resourceAttributes, "host.name", env.getProperty("ums.telemetry.host-name", ""));
+        addResourceAttribute(resourceAttributes, "ec2.instance.id", env.getProperty("ums.telemetry.ec2-instance-id", ""));
+        addResourceAttribute(resourceAttributes, "container.name", env.getProperty("ums.telemetry.container-name", ""));
+        Resource resource = Resource.create(resourceAttributes.build());
+        var sender = OtlpHttpSpanExporter.builder().setEndpoint("http://" + host + ":" + port + "/v1/traces")
                 .setTimeout(Duration.ofSeconds(3)).build();
         return new SpanExporter() {
             public CompletableResultCode export(Collection<SpanData> spans) {
@@ -50,6 +60,10 @@ public class SafeTelemetry {
             public CompletableResultCode flush() { return sender.flush(); }
             public CompletableResultCode shutdown() { return sender.shutdown(); }
         };
+    }
+
+    private static void addResourceAttribute(AttributesBuilder attributes, String key, String value) {
+        if (value != null && !value.isBlank()) attributes.put(key, value.trim());
     }
 
     // Do not forward raw HTTP targets, headers, messages, SQL, stack traces or exception descriptions.
