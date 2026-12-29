@@ -18,6 +18,8 @@ spring:
         jdbc:
 #          batch_size: 1000
         format_sql: false
+    hibernate:
+      ddl-auto: update
 eureka:
   instance:
     prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:false}
