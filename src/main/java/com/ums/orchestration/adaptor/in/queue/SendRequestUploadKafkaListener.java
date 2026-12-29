@@ -30,6 +30,7 @@ public class SendRequestUploadKafkaListener {
         String recordValue = record.value();
         SendRequestUploadRequestEvent event = JsonUtil.toObject(recordValue, SendRequestUploadRequestEvent.class);
         try {
+            log.info("listener.thread.name = {}", Thread.currentThread().getName());
             listener.listen(event);
             ack.acknowledge();
         } catch (DbProcessException | BusinessException e) {

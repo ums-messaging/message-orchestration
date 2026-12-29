@@ -26,6 +26,7 @@ public class EmailSendListenerContainerFactory {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(emailSendConsumerFactory());
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
+        factory.setConcurrency(1);
         return factory;
     }
 

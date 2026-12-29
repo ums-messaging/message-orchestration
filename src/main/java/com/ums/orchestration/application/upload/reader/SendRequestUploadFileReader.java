@@ -42,7 +42,7 @@ public class SendRequestUploadFileReader implements SendRequestUploadReader {
 
 //            log.info("파일 처리 시간 = {}", System.currentTimeMillis() - startMs);
             long endMs = System.currentTimeMillis();
-            log.info("엑셀 파일 처리 시간 : {} ", endMs - startMs);
+            log.info("[{}] 엑셀 파일 처리 시간 : {} ",command.customerKey(), endMs - startMs);
             return SendRequestUploadReadRowResult.of(context);
         } catch (Exception e) {
             String errorMessage = e.getMessage();

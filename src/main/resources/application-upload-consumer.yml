@@ -1,5 +1,5 @@
 server:
-  port: 9081
+  port: ${SERVER_PORT:9081}
 spring:
   application:
     name: upload-consumer
@@ -7,8 +7,8 @@ spring:
     web-application-type: none
   datasource:
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 10
+      maximum-pool-size: 5
+      minimum-idle: 5
       connection-timeout: 3000
       leak-detection-threshold: 100000
       pool-name: orchestration-upload-pool
@@ -49,3 +49,10 @@ management:
 ums:
   monitoring:
     port: ${UMS_MONITORING_PORT:9081}
+
+kafka:
+  topics:
+    message-upload:
+      name: send-request-upload
+      partitions: 3
+      replicas: 1

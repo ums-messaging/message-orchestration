@@ -34,8 +34,7 @@ public class SendRequestFileReadListener extends AnalysisEventListener<Map<Long,
                                   ) {
         this.context = context;
         this.uploader = uploader;
-//        this.batchSize = command.batchSize();
-        this.batchSize = 500;
+        this.batchSize = command.batchSize();
     }
 
 

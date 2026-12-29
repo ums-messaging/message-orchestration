@@ -30,7 +30,8 @@ public class SendRequestProcessKafkaDispatcher  {
                         log.error("❌ Kafka publish failed", ex);
                     } else {
                         log.info(
-                                "✅ [{}][{}] Kafka published topic={}, partition={}, offset={}",
+                                "✅ [{}] Kafka published topic={}, partition={}, offset={}",
+                                payload.getProcessKey(),
                                 res.getRecordMetadata().topic(),
                                 res.getRecordMetadata().partition(),
                                 res.getRecordMetadata().offset()

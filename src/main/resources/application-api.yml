@@ -24,7 +24,7 @@ eureka:
 #    ip-address: ${host_ip:localhost}
     hostname: ums-server
     instance-id: ${spring.application.name}:${eureka.instance.hostname}:${random.value}
-    non-secure-port: ${server.port}
+    non-secure-port: ${EUREKA_INSTANCE_NONSECUREPORT:8091}
   client:
     register-with-eureka: true
     fetch-registry: true

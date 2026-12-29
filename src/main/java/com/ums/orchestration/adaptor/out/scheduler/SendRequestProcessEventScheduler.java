@@ -28,23 +28,27 @@ public class SendRequestProcessEventScheduler {
     @Scheduled(fixedDelay = 1000)
     public void publishEvent() {
         List<SendRequestProcess> processList = repository.findByStatus(SendRequestProcessStatus.READY);
-        log.info("read.process.size = {}",processList.size());
+        if(processList.size() > 0) {
+            log.info("read.process.size={}", processList.size());
+        }
         List<CompletableFuture<SendResult<String, Object>>> futures =
                 processList.stream()
                 .map(v -> publisher.publish(v))
                 .toList();
 
-        CompletableFuture.allOf(
-                futures.stream().toArray(CompletableFuture[]::new)
-        ).thenAccept(io.opentelemetry.context.Context.current().wrapConsumer(result -> {
-             processList.stream()
-                    .forEach(p -> {
-                        SendRequestProcessCallbackService service = callbackServices.stream()
-                                .filter(c -> c.supports(p.getEventType()))
-                                .findFirst()
-                                .orElseThrow();
-                        service.execute(p);
-                    });
-        }));
+//        CompletableFuture.allOf(
+//                futures.stream().toArray(CompletableFuture[]::new)
+//        );
+
+//                .thenAccept(io.opentelemetry.context.Context.current().wrapConsumer(result -> {
+//             processList.stream()
+//                    .forEach(p -> {
+//                        SendRequestProcessCallbackService service = callbackServices.stream()
+//                                .filter(c -> c.supports(p.getEventType()))
+//                                .findFirst()
+//                                .orElseThrow();
+//                        service.execute(p);
+//                    });
+//        }));
     }
 }
