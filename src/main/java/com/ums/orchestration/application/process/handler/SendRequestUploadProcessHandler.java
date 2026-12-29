@@ -30,7 +30,7 @@ public class SendRequestUploadProcessHandler implements SendRequestProcessHandle
         String topic = "send-request-upload";
         String processKey = String.valueOf(UuidCreator.getTimeOrdered().toString());
         SendRequestPublishData publishData = SendRequestPublishData.of(topic, processKey, json);
-        SendRequestEventAggregate eventAggregate = new SendRequestEventAggregate(SendRequestProcessEventType.SEND_REQUEST_UPLOAD, sendRequest.getUploadId(), "SEND_REQUEST_UPLOAD");
+        SendRequestEventAggregate eventAggregate = new SendRequestEventAggregate(SendRequestProcessEventType.SEND_REQUEST_UPLOAD, sendRequest.getId(), "SEND_REQUEST_UPLOAD");
         return SendRequestProcess.of(publishData, eventAggregate);
     }
 }
