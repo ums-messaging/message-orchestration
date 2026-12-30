@@ -47,7 +47,7 @@ management:
         application: message-orchestration
 logging:
   file:
-    name: app.log
+    name: ${APPLICATION_NAME}.log
   level:
     software.amazon.awssdk.metrics.LoggingMetricPublisher: INFO
 #    org.hibernate.SQL: DEBUG
