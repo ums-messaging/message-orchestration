@@ -20,13 +20,21 @@ spring:
         format_sql: false
     hibernate:
       ddl-auto: update
+
 eureka:
   instance:
     prefer-ip-address: ${EUREKA_PREFER_IP_ADDRESS:false}
 #    ip-address: ${host_ip:localhost}
     hostname: ${EUREKA_INSTANCE_HOSTNAME:ums-server}
     instance-id: ${spring.application.name}:${eureka.instance.hostname}:${random.value}
-    non-secure-port: ${EUREKA_INSTANCE_NONSECUREPORT:8091}
+    non-secure-port: ${EUREKA_INSTANCE_NONSECUREPORT:8090}
+    metadata-map:
+      environment: ${UMS_DEPLOYMENT_ENVIRONMENT:local}
+      service_role: ${UMS_SERVICE_ROLE:api}
+      prometheus_host: ${UMS_PROMETHEUS_HOST:}
+      ec2_instance_id: ${EC2_INSTANCE_ID:}
+      host: ${UMS_HOST_NAME:}
+      container: ${UMS_CONTAINER_NAME:}
     health-check-url: http://${eureka.instance.hostname}:${eureka.instance.non-secure-port}/actuator/health
     status-page-url: http://${eureka.instance.hostname}:${eureka.instance.non-secure-port}/actuator/info
 

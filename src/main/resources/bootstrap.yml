@@ -12,7 +12,7 @@ spring:
       uri: http://config-server:8888
       fail-fast: true
     bus:
-      enabled: true
+      id: ${spring.application.name}:${EUREKA_INSTANCE_NONSECUREPORT:${server.port}}:${random.uuid}
   datasource:
     driver-class-name: oracle.jdbc.OracleDriver
     url: jdbc:oracle:thin:@//message-db-server:1523/FREEPDB1
