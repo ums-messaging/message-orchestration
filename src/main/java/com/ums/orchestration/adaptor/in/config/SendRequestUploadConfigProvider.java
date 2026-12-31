@@ -15,6 +15,7 @@ public class SendRequestUploadConfigProvider {
     private final SendRequestUploadProperties properties;
 
     public SendRequestUploadConfig load() {
+        log.info("send.request.properties = {}", properties.toString());
         return mapper.toUploadConfig(properties);
     }
 
