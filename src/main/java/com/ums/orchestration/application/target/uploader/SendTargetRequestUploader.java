@@ -54,7 +54,7 @@ public class SendTargetRequestUploader {
                         long startMs = System.currentTimeMillis();
                         List<SendTargetRequest> successList = findListByStateCode(command.sendRequestId(), rows);
                         SendTargetUploadResult uploadResult = uploader.upload(command.sendRequestId(), command.customerKey(), successList);
-                        log.info("upload.time = {}", System.currentTimeMillis()-startMs);
+                        log.info("batch.size = {}, upload.time = {}", rows.size(), System.currentTimeMillis()-startMs);
                         return uploadResult;
                     }, executor).thenApply(io.opentelemetry.context.Context.current().wrapFunction(v -> {
 //                        List<SendTargetError> errorList = findTargetErrorList(rows, v.errorList());
