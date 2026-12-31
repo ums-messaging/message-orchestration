@@ -41,7 +41,9 @@ management:
     health:
       show-details: always
     env:
-      keys-to-sanitize: ""
+      show-values: always
+    configprops:
+      show-values: always
     metrics:
       tags:
         application: message-orchestration
