@@ -42,7 +42,8 @@ public class SendRequestUploadEventListener {
         SendRequest sendRequest = repository.findById(id).orElseThrow(()-> SendRequestBusinessException.of(SendRequestErrorCode.NOT_FOUND, event.sendRequestId()));
         try {
             SendRequestUploadConfig config = provider.load();
-            SendRequestUploadReadCommand command = SendRequestUploadReadCommand.of(event,  config);
+
+            SendRequestUploadReadCommand command = SendRequestUploadReadCommand.of(event, config);
             ChannelMessageClient client = factory.findChannelClient(ChannelType.valueOf(event.channelType()));
             ChannelSendRequest request = ChannelSendRequest.of(event);
             SendRequestUploadReadContext context = client.findMessage(request);
