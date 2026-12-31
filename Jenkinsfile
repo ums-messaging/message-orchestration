@@ -38,7 +38,7 @@ pipeline {
             steps {
                 sh '''
                     chmod +x gradlew
-                    ./gradlew clean -x test
+                    ./gradlew clean
                 '''
             }
             post {
