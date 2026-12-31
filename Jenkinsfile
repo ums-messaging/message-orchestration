@@ -42,12 +42,12 @@ pipeline {
                 '''
             }
             post {
-                always {
+//                 always {
 //                     junit (
 //                     testResults: '**/build/test-results/test/*.xml',
 //                     allowEmptyResults: true
 //                     )
-                }
+//                 }
             }
         }
 
