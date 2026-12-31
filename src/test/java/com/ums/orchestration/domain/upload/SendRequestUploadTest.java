@@ -16,12 +16,4 @@ class SendRequestUploadTest {
 
     }
 
-    @Entity
-    class SendRequestUploadEntityTest {
-        @Id
-        @GeneratedValue(strategy = GenerationType.SEQUENCE)
-        private Long id;
-
-
-    }
 }
